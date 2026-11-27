@@ -113,6 +113,7 @@ input[type=text],input[type=password]{width:100%;padding:12px;border-radius:10px
 .stock.out{background:rgba(255,122,107,.18);border-color:var(--danger);color:#ffd2cc}
 .item.sold{opacity:.65}
 .toast{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:95;background:#1fbf75;color:#04222c;font-weight:800;padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:pop .25s;max-width:calc(100% - 24px);text-align:center}
+.claim{background:rgba(31,191,117,.15);border:2px solid #1fbf75;border-radius:14px;padding:12px 14px;margin:8px 0 14px;font-weight:700}
 [hidden]{display:none!important}
 select{background:var(--card);color:var(--foam);border:2px solid var(--line);border-radius:12px;height:42px;padding:0 8px;font:inherit;font-weight:800}
 .picker{position:fixed;inset:0;z-index:80;background:linear-gradient(180deg,#0a8aa3,#04222c 85%);display:none;overflow:auto;padding:24px 20px 40px}
@@ -354,6 +355,13 @@ h2{font-size:1.8rem}
 
 <div class="banner" id="banner" hidden><button id="bClose" aria-label="×">×</button><div class="cd" id="cd"></div><p id="bTxt"></p></div>
 
+<div class="modal" id="apprModal"><div class="box" style="text-align:center">
+  <div class="tick"><svg width="60" height="60" viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 31l11 11 22-24"/></svg></div>
+  <h2 id="apprT"></h2><p id="apprD"></p>
+  <div class="key" style="flex-direction:column"><b id="apprNick" style="font-size:1.6rem"></b></div>
+  <div class="warn" id="apprH" style="border-color:var(--sand);background:rgba(255,211,107,.15)"></div>
+  <button class="btn" data-close style="width:100%;margin-top:14px" data-i="ok"></button>
+</div></div>
 <div class="toast" id="toast" hidden></div>
 <div class="shade" id="shade"></div>
 
@@ -381,6 +389,7 @@ const CONFIG = {
   priceBRL: 1.20,                              // preço de cada pacote de 50M C$
   priceBestiary: 2.00,                          // preço do bestiário completo (1 ilha)
   workerUrl: "https://loja-fisch.adryelteste.workers.dev",                                // URL do Worker (veja worker.js) -> botão "Aprovar" no Discord. Vazio = sem isso
+  serviceHours: ["19:30","22:30"],              // horário de atendimento mostrado ao cliente
   stock: { coin: 1 },                           // estoque do pacote 50M C$ (o bestiário não tem estoque)
   totems: [                                     // stock = quantidade disponível. 0 = esgotado
     { id:"aurora",     name:"Aurora Totem",     emoji:"🌌", price:1.00, stock:2 },
@@ -499,6 +508,10 @@ Object.assign(T.en,{totemsT:"Totems",tTag2:"Fisch totem",tDesc:"A Fisch totem de
  stockL:n=>`Stock: ${n}`,stockOut:"Sold out",soldOut:"Sold out",stockChanged:"Stock changed and your cart was adjusted. Check it before paying.",apprToast:id=>`✅ Order #${id} approved!`});
 Object.assign(T.es,{totemsT:"Tótems",tTag2:"Tótem de Fisch",tDesc:"Tótem de Fisch entregado por trade a tu usuario de Roblox. Nunca pedimos el usuario ni la contraseña de tu cuenta.",tPer:"por unidad",
  stockL:n=>`Stock: ${n}`,stockOut:"Agotado",soldOut:"Agotado",stockChanged:"El stock cambió y tu carrito fue ajustado. Revísalo antes de pagar.",apprToast:id=>`✅ ¡Pedido #${id} aprobado!`});
+
+Object.assign(T.pt,{apprT:id=>`Pedido #${id} aprovado! ✅`,apprD:n=>`Para receber seu produto, envie um pedido de trade para ${n} dentro do Fisch.`,hoursL:"Horário de atendimento",hoursV:(a,b)=>`${a} às ${b} (horário de Brasília)`});
+Object.assign(T.en,{apprT:id=>`Order #${id} approved! ✅`,apprD:n=>`To receive your product, send a trade request to ${n} inside Fisch.`,hoursL:"Support hours",hoursV:(a,b)=>`${a} to ${b} (Brasília time)`});
+Object.assign(T.es,{apprT:id=>`¡Pedido #${id} aprobado! ✅`,apprD:n=>`Para recibir tu producto, envía una solicitud de trade a ${n} dentro de Fisch.`,hoursL:"Horario de atención",hoursV:(a,b)=>`${a} a ${b} (hora de Brasilia)`});
 
 const $ = s => document.querySelector(s);
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
@@ -621,6 +634,13 @@ function renderCatalog(){
   $("#totemGrid").innerHTML = CONFIG.totems.map(x => { const k = "t:" + x.id;
     return `<button class="item${stockOf(k) <= 0 ? " sold" : ""}" data-open="${k}"><div class="coin"><div><b>${x.emoji}</b><span>Totem</span></div></div><h3>${esc(x.name)}</h3><div class="price">${brl(x.price)}</div>${chip(k)}<br><small>${t("viewItem")}</small></button>` }).join("");
 }
+const hoursTxt = () => t("hoursV")(CONFIG.serviceHours[0], CONFIG.serviceHours[1]);
+const claimBox = () => `<div class="claim"><b>${t("apprD")(esc(CONFIG.ownerNick))}</b><br>🕒 ${t("hoursL")}: ${hoursTxt()}</div>`;
+function showApproved(o){
+  $("#apprT").textContent = t("apprT")(o.id); $("#apprD").textContent = t("apprD")(CONFIG.ownerNick);
+  $("#apprNick").textContent = CONFIG.ownerNick; $("#apprH").textContent = "🕒 " + t("hoursL") + ": " + hoursTxt();
+  open($("#apprModal")); burst();
+}
 function toast(m){ const e = $("#toast"); e.textContent = m; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => e.hidden = true, 7000) }
 async function syncRemote(){
   if (!CONFIG.workerUrl) return;
@@ -630,7 +650,7 @@ async function syncRemote(){
   let ch = false;
   for (const o of users[me].orders.filter(x => x.status !== "approved" && x.deliverAt > Date.now() - 3*86400000)){
     try { const r = await (await fetch(base + "/status?id=" + encodeURIComponent(o.id))).json();
-      if (r.status === "approved"){ o.status = "approved"; ch = true; toast(t("apprToast")(o.id)) } } catch {}
+      if (r.status === "approved"){ o.status = "approved"; ch = true; showApproved(o) } } catch {}
   }
   if (ch){ save("fisch_users", users); tick(); renderReviews(); if (!document.querySelector("[data-view=profile]").hidden) renderProfile() }
 }
@@ -796,7 +816,7 @@ $("#infoOk").onclick = $("#moreOk").onclick = () => { cur = null; go("catalog");
 
 let dismissed = "";
 function tick(){
-  const b = $("#banner"), o = me && users[me] && [...users[me].orders].reverse().find(x => x.deliverAt);
+  const b = $("#banner"), o = me && users[me] && [...users[me].orders].reverse().find(x => x.status === "pending" && x.deliverAt);
   if (!o || dismissed === o.id){ b.hidden = true; return }
   const left = o.deliverAt - Date.now();
   if (left > 600000 || left < -10800000){ b.hidden = true; return }
@@ -825,7 +845,7 @@ function renderProfile(tab){
   const when = o => o.deliverAt ? new Date(o.deliverAt).toLocaleString(lang,{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
   const revOf = k => (u.reviews || []).some(r => (r.item || "coin") === k); const pendRev = o => itemsOf(o).find(k => !revOf(k));
   const row = (o, ok) => `<div class="row"><div><b>#${o.id}</b> · ${esc(descOrder(o, lang))}<br><small>${ok || !o.deliverAt ? "" : t("deliverOn") + ": " + when(o) + " · "}${brl(o.total)}</small></div>
-    <div style="display:flex;gap:8px;align-items:center"><span class="chip${ok ? " ok" : ""}">${t(ok ? "stOk" : "stWait")}</span>${ok && pendRev(o) ? `<button class="btn alt" data-eval="${pendRev(o)}" style="padding:6px 12px">${t("evalBtn")}</button>` : ""}</div></div>`;
+    <div style="display:flex;gap:8px;align-items:center"><span class="chip${ok ? " ok" : ""}">${t(ok ? "stOk" : "stWait")}</span>${ok && pendRev(o) ? `<button class="btn alt" data-eval="${pendRev(o)}" style="padding:6px 12px">${t("evalBtn")}</button>` : ""}</div></div>${ok ? claimBox() : ""}`;
   const list = fn => { const l = u.orders.filter(fn).reverse(); return l };
   let h;
   if (ptabCur === "req"){ const l = list(o => o.status !== "approved"); h = l.length ? l.map(o => row(o,false)).join("") : `<div class="empty">${t("noReq")}</div>` }
