@@ -109,6 +109,10 @@ input[type=text],input[type=password]{width:100%;padding:12px;border-radius:10px
 .chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--sand);flex:none}
 #island{width:100%}
 .onlyS{color:#ffb3a8;font-weight:800}
+.stock{display:inline-block;margin:2px 0 6px;font-size:.85rem;font-weight:800;background:rgba(14,155,179,.25);border:1px solid var(--line);border-radius:99px;padding:2px 12px}
+.stock.out{background:rgba(255,122,107,.18);border-color:var(--danger);color:#ffd2cc}
+.item.sold{opacity:.65}
+.toast{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:95;background:#1fbf75;color:#04222c;font-weight:800;padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:pop .25s;max-width:calc(100% - 24px);text-align:center}
 [hidden]{display:none!important}
 select{background:var(--card);color:var(--foam);border:2px solid var(--line);border-radius:12px;height:42px;padding:0 8px;font:inherit;font-weight:800}
 .picker{position:fixed;inset:0;z-index:80;background:linear-gradient(180deg,#0a8aa3,#04222c 85%);display:none;overflow:auto;padding:24px 20px 40px}
@@ -252,6 +256,7 @@ h2{font-size:1.8rem}
         <div class="coin"><div><b>50M</b><span>C$</span></div></div>
         <h3>50.000.000 C$</h3>
         <div class="price" id="cardPrice"></div>
+        <div id="stockCoin"></div>
         <small data-i="viewItem"></small>
       </button>
       <button class="item" id="openBest">
@@ -263,6 +268,8 @@ h2{font-size:1.8rem}
       </button>
     </div>
   </div></section>
+
+  <section id="totens" data-view="catalog" style="padding-top:0"><div class="wrap"><h2 data-i="totemsT"></h2><div class="items" id="totemGrid"></div></div></section>
 
   <section id="como" data-view="catalog"><div class="wrap">
     <h2 data-i="howTitle"></h2>
@@ -281,6 +288,7 @@ h2{font-size:1.8rem}
         <h3 id="pName">50.000.000 C$</h3>
         <small class="unit" id="unit"></small>
         <div class="price" id="price"></div>
+        <div class="stock" id="pStock" hidden></div>
         <div class="must" id="must" hidden><b data-i="mustT"></b><br><span data-i="mustD"></span></div>
         <div class="tags"><span id="pT1" data-i="tag1"></span><span id="pT2" data-i="tag2"></span><span id="pT3" data-i="tag3"></span></div>
         <h3 style="font-size:1.3rem" data-i="descT"></h3>
@@ -346,12 +354,14 @@ h2{font-size:1.8rem}
 
 <div class="banner" id="banner" hidden><button id="bClose" aria-label="×">×</button><div class="cd" id="cd"></div><p id="bTxt"></p></div>
 
+<div class="toast" id="toast" hidden></div>
 <div class="shade" id="shade"></div>
 
 <aside class="drawer" id="drawer" aria-label="Cart">
   <div class="row" style="border:0;padding:0"><h2 style="margin:0" data-i="cart"></h2><button class="x" data-close aria-label="×">×</button></div>
   <div class="body" id="cartBody"></div>
   <div class="row"><b data-i="total"></b><b id="total" class="price" style="margin:0;font-size:1.6rem"></b></div>
+  <div class="warn" id="stockWarn" hidden data-i="stockChanged"></div>
   <button class="btn" id="checkout" style="margin-top:14px" data-i="checkout"></button>
 </aside>
 
@@ -370,6 +380,20 @@ const CONFIG = {
   storeName: "Loja do Fisch",
   priceBRL: 1.20,                              // preço de cada pacote de 50M C$
   priceBestiary: 2.00,                          // preço do bestiário completo (1 ilha)
+  workerUrl: "",                                // URL do Worker (veja worker.js) -> botão "Aprovar" no Discord. Vazio = sem isso
+  stock: { coin: 1 },                           // estoque do pacote 50M C$ (o bestiário não tem estoque)
+  totems: [                                     // stock = quantidade disponível. 0 = esgotado
+    { id:"aurora",     name:"Aurora Totem",     emoji:"🌌", price:1.00, stock:2 },
+    { id:"shiny",      name:"Shiny Totem",      emoji:"✨", price:1.00, stock:3 },
+    { id:"sparkling",  name:"Sparkling Totem",  emoji:"💎", price:1.00, stock:0 },
+    { id:"sundial",    name:"Sundial Totem",    emoji:"☀️", price:1.00, stock:3 },
+    { id:"eclipse",    name:"Eclipse Totem",    emoji:"🌑", price:1.00, stock:3 },
+    { id:"windset",    name:"Windset Totem",    emoji:"💨", price:1.00, stock:3 },
+    { id:"smokescreen",name:"Smokescreen Totem",emoji:"🌫️", price:1.00, stock:3 },
+    { id:"tempest",    name:"Tempest Totem",    emoji:"⛈️", price:1.00, stock:3 },
+    { id:"meteor",     name:"Meteor Totem",     emoji:"☄️", price:1.00, stock:3 },
+    { id:"blizzard",   name:"Blizzard Totem",   emoji:"❄️", price:1.00, stock:3 }
+  ],
   islands: ["Moosewood","Roslit Bay","Forsaken Shores","Snowcap Island","Terrapin Island","Mushgrove Swamp","Sunstone Island","Ancient Isle","Statue of Sovereignty","Keepers Altar","Vertigo","The Depths","Desolate Deep","Brine Pool","Grand Reef","Lushgrove","Azure Lagoon","Atlantis"], // ilhas disponíveis p/ bestiário
   contactUrl: "https://wa.me/5581982257047", // Discord ou WhatsApp (https://wa.me/55DDDNUMERO), usado se o aviso por e-mail falhar
   pixKey: "+55 81 982257047",                    // chave Pix mostrada ao cliente
@@ -469,13 +493,20 @@ Object.assign(T.es,{
  islandL:"Elige la isla",ack:"Entiendo: solo se completa el bestiario Normal, sin Shiny y sin Sparkling.",ackErr:"Marca la casilla de arriba para confirmar que lo entiendes.",
  onlyWarn:"⚠️ Recordatorio: el bestiario se completa SOLO en su versión Normal (sin Shiny y sin Sparkling).",payItemsL:"Artículos"});
 
+Object.assign(T.pt,{totemsT:"Totems",tTag2:"Totem do Fisch",tDesc:"Totem do Fisch entregue por trade direto no seu nick do Roblox, sem pedir login nem senha da sua conta.",tPer:"por unidade",
+ stockL:n=>`Estoque: ${n}`,stockOut:"Esgotado",soldOut:"Esgotado",stockChanged:"O estoque mudou e o seu carrinho foi ajustado. Confira antes de pagar.",apprToast:id=>`✅ Pedido #${id} aprovado!`});
+Object.assign(T.en,{totemsT:"Totems",tTag2:"Fisch totem",tDesc:"A Fisch totem delivered by trade to your Roblox username. We never ask for your account login or password.",tPer:"per unit",
+ stockL:n=>`Stock: ${n}`,stockOut:"Sold out",soldOut:"Sold out",stockChanged:"Stock changed and your cart was adjusted. Check it before paying.",apprToast:id=>`✅ Order #${id} approved!`});
+Object.assign(T.es,{totemsT:"Tótems",tTag2:"Tótem de Fisch",tDesc:"Tótem de Fisch entregado por trade a tu usuario de Roblox. Nunca pedimos el usuario ni la contraseña de tu cuenta.",tPer:"por unidad",
+ stockL:n=>`Stock: ${n}`,stockOut:"Agotado",soldOut:"Agotado",stockChanged:"El stock cambió y tu carrito fue ajustado. Revísalo antes de pagar.",apprToast:id=>`✅ ¡Pedido #${id} aprobado!`});
+
 const $ = s => document.querySelector(s);
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 let lang = load("fisch_lang", (navigator.language || "pt").slice(0,2)); if (!T[lang]) lang = "en";
 const t = k => T[lang][k];
 const brl = v => v.toLocaleString(lang, {style:"currency", currency:"BRL"});
-let users = load("fisch_users",{}), me = load("fisch_session",null), cart = load("fisch_cart",[]), qty = 1, pid = "coin", mode = "login", msgKey = "";
+let users = load("fisch_users",{}), me = load("fisch_session",null), cart = load("fisch_cart",[]), qty = 1, pid = "coin", sold = {}, mode = "login", msgKey = "";
 if (!Array.isArray(cart)) cart = cart > 0 ? [{k:"coin",q:cart}] : [];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -526,29 +557,35 @@ function applyLang(){
   $("#authGo").textContent = t(mode);
   $("#authMsg").textContent = msgKey ? t(msgKey) : "";
   fillProduct();
-  $("#total")._v = undefined; render(); payFill(); tick();
+  renderCatalog(); $("#total")._v = undefined; render(); payFill(); tick();
   if (!document.querySelector("[data-view=profile]").hidden) renderProfile(); renderReviews();
 }
 const itemsOf = o => o.items ? [...new Set(o.items.map(l => l.k))] : ["coin"];
-const itemName = (k, lg) => k === "best" ? T[lg].bName : "50M C$";
-const lineDesc = (l, lg) => l.k === "coin" ? `${l.q}× 50M C$` : `${T[lg].bName} – ${l.island} (${T[lg].onlyShort})`;
+const totemOf = k => String(k).startsWith("t:") ? CONFIG.totems.find(x => "t:" + x.id === k) : null;
+const priceOf = k => k === "coin" ? CONFIG.priceBRL : k === "best" ? CONFIG.priceBestiary : (totemOf(k)?.price ?? 0);
+const baseStock = k => k === "coin" ? CONFIG.stock.coin : k === "best" ? Infinity : (totemOf(k)?.stock ?? 0);
+const stockOf = k => { const b = baseStock(k); return b === Infinity ? Infinity : Math.max(0, b - (sold[k] || 0)) };
+const itemName = (k, lg) => k === "coin" ? "50M C$" : k === "best" ? T[lg].bName : (totemOf(k)?.name ?? k);
+const lineDesc = (l, lg) => l.k === "best" ? `${T[lg].bName} – ${l.island} (${T[lg].onlyShort})` : `${l.q}× ${itemName(l.k, lg)}`;
 const descOrder = (o, lg) => o.items ? o.items.map(l => lineDesc(l, lg)).join(" + ") : `${o.qty}× 50M C$`;
 const hasBest = o => (o.items || []).some(l => l.k === "best");
 const cartCount = () => cart.reduce((a, l) => a + l.q, 0);
-const lineTotal = l => l.q * (l.k === "best" ? CONFIG.priceBestiary : CONFIG.priceBRL);
+const lineTotal = l => l.q * priceOf(l.k);
 const cartTotal = () => cart.reduce((a, l) => a + lineTotal(l), 0);
-const prodTotal = () => pid === "best" ? CONFIG.priceBestiary : qty * CONFIG.priceBRL;
+const prodTotal = () => (pid === "best" ? 1 : qty) * priceOf(pid);
 function saveCart(){ save("fisch_cart", cart); render() }
 function addLine(l){
-  const ex = cart.find(x => x.k === l.k && (l.k === "coin" || x.island === l.island));
-  if (ex){ if (l.k === "coin") ex.q = Math.min(20, ex.q + l.q) } else cart.push(l);
+  const cap = Math.min(20, stockOf(l.k)); if (cap <= 0) return;
+  const ex = cart.find(x => x.k === l.k && (l.k !== "best" || x.island === l.island));
+  if (ex){ if (l.k !== "best") ex.q = Math.min(cap, ex.q + l.q) } else cart.push({ ...l, q: Math.min(cap, l.q) });
   saveCart();
 }
 function cartRow(l, i){
-  if (l.k === "coin") return `<div class="row"><div><b>50M C$</b><br><small>${brl(CONFIG.priceBRL)} ${t("each")}</small></div>
-    <div class="qty" style="margin:0"><button data-c="-1" data-n="${i}" aria-label="−">−</button><output>${l.q}</output><button data-c="1" data-n="${i}" aria-label="+">+</button></div></div>`;
-  return `<div class="row"><div><b>${t("bName")}</b><br><small>🏝️ ${esc(l.island)} · ${brl(CONFIG.priceBestiary)}</small><br><small class="onlyS">${t("onlyShort")}</small></div>
+  if (l.k === "best") return `<div class="row"><div><b>${t("bName")}</b><br><small>🏝️ ${esc(l.island)} · ${brl(CONFIG.priceBestiary)}</small><br><small class="onlyS">${t("onlyShort")}</small></div>
     <button class="x" data-rm="${i}" aria-label="×">×</button></div>`;
+  const cap = Math.min(20, stockOf(l.k));
+  return `<div class="row"><div><b>${esc(itemName(l.k, lang))}</b><br><small>${brl(priceOf(l.k))} ${t("each")}</small></div>
+    <div class="qty" style="margin:0"><button data-c="-1" data-n="${i}" aria-label="−">−</button><output>${l.q}</output><button data-c="1" data-n="${i}" aria-label="+"${l.q >= cap ? " disabled" : ""}>+</button></div></div>`;
 }
 function render(){
   const n = cartCount();
@@ -562,16 +599,40 @@ function render(){
 }
 function showQty(){ $("#qty").textContent = qty; pop($("#qty")); countTo($("#price"), prodTotal()) }
 function fillProduct(){
-  const b = pid === "best", set = (id, k) => { const e = $(id); e.dataset.i = k; e.textContent = t(k) };
-  $("#pCoin").innerHTML = b ? "<div><b>📖</b><span>100%</span></div>" : "<div><b>50M</b><span>C$</span></div>";
-  const nm = $("#pName"); if (b) set("#pName", "bName"); else { delete nm.dataset.i; nm.textContent = "50.000.000 C$" }
-  set("#pT1", b ? "bTag1" : "tag1"); set("#pT2", b ? "bTag2" : "tag2"); set("#pT3", b ? "bTag3" : "tag3");
-  set("#pDesc", b ? "bDesc" : "desc");
+  const b = pid === "best", c = pid === "coin", tm = totemOf(pid), st = stockOf(pid), out = st <= 0;
+  const set = (id, k) => { const e = $(id); e.dataset.i = k; e.textContent = t(k) };
+  $("#pCoin").innerHTML = b ? "<div><b>📖</b><span>100%</span></div>" : c ? "<div><b>50M</b><span>C$</span></div>" : `<div><b>${tm ? tm.emoji : "🎁"}</b><span>Totem</span></div>`;
+  const nm = $("#pName"); if (b) set("#pName", "bName"); else { delete nm.dataset.i; nm.textContent = c ? "50.000.000 C$" : (tm ? tm.name : "") }
+  set("#pT1", b ? "bTag1" : "tag1"); set("#pT2", b ? "bTag2" : c ? "tag2" : "tTag2"); set("#pT3", b ? "bTag3" : "tag3");
+  set("#pDesc", b ? "bDesc" : c ? "desc" : "tDesc");
   ["1","2","3","4"].forEach(n => set("#pR" + n, b ? "bR" + n : "r" + n));
   set("#pR5", "bR5"); $("#pR5").hidden = !b;
-  $("#must").hidden = $("#bestOpts").hidden = !b; $("#qtyBox").hidden = b;
-  $("#unit").textContent = brl(b ? CONFIG.priceBestiary : CONFIG.priceBRL) + " " + t(b ? "bPer" : "perPack");
+  $("#must").hidden = $("#bestOpts").hidden = !b; $("#qtyBox").hidden = b || out;
+  $("#unit").textContent = brl(priceOf(pid)) + " " + t(b ? "bPer" : c ? "perPack" : "tPer");
+  const ps = $("#pStock"); ps.hidden = st === Infinity; ps.className = "stock" + (out ? " out" : ""); ps.textContent = out ? t("stockOut") : t("stockL")(st);
+  $("#buy").hidden = out; set("#add", out ? "soldOut" : "add"); $("#add").disabled = out;
+  if (!b && !out) qty = Math.min(qty, Math.min(20, st));
+  $("#qty").textContent = qty;
   $("#price")._v = undefined; countTo($("#price"), prodTotal());
+}
+function renderCatalog(){
+  const chip = k => { const n = stockOf(k); return n === Infinity ? "" : `<span class="stock${n <= 0 ? " out" : ""}">${n <= 0 ? t("stockOut") : t("stockL")(n)}</span>` };
+  $("#stockCoin").innerHTML = chip("coin"); $("#openItem").classList.toggle("sold", stockOf("coin") <= 0);
+  $("#totemGrid").innerHTML = CONFIG.totems.map(x => { const k = "t:" + x.id;
+    return `<button class="item${stockOf(k) <= 0 ? " sold" : ""}" data-open="${k}"><div class="coin"><div><b>${x.emoji}</b><span>Totem</span></div></div><h3>${esc(x.name)}</h3><div class="price">${brl(x.price)}</div>${chip(k)}<br><small>${t("viewItem")}</small></button>` }).join("");
+}
+function toast(m){ const e = $("#toast"); e.textContent = m; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => e.hidden = true, 7000) }
+async function syncRemote(){
+  if (!CONFIG.workerUrl) return;
+  const base = CONFIG.workerUrl.replace(/\/$/, "");
+  try { const r = await (await fetch(base + "/stock")).json(); if (r.sold && JSON.stringify(r.sold) !== JSON.stringify(sold)){ sold = r.sold; renderCatalog(); fillProduct(); render() } } catch {}
+  if (!me || !users[me]) return;
+  let ch = false;
+  for (const o of users[me].orders.filter(x => x.status !== "approved" && x.deliverAt > Date.now() - 3*86400000)){
+    try { const r = await (await fetch(base + "/status?id=" + encodeURIComponent(o.id))).json();
+      if (r.status === "approved"){ o.status = "approved"; ch = true; toast(t("apprToast")(o.id)) } } catch {}
+  }
+  if (ch){ save("fisch_users", users); tick(); renderReviews(); if (!document.querySelector("[data-view=profile]").hidden) renderProfile() }
 }
 function openProduct(k){
   pid = k; qty = 1; $("#qty").textContent = 1; revFlash = "";
@@ -582,7 +643,7 @@ function bestOk(){
   if (pid !== "best" || $("#ackNormal").checked) return true;
   $("#ackErr").hidden = false; $("#ackNormal").focus(); return false;
 }
-const curLine = () => pid === "best" ? { k:"best", island: $("#island").value, q:1 } : { k:"coin", q: qty };
+const curLine = () => pid === "best" ? { k:"best", island: $("#island").value, q:1 } : { k: pid, q: qty };
 
 function go(v){
   document.querySelectorAll("[data-view]").forEach(e => e.hidden = e.dataset.view !== v);
@@ -596,18 +657,20 @@ $("#gameBtn").onclick = () => { closeAll(); $("#picker").classList.add("on") };
 $("#openItem").onclick = () => openProduct("coin");
 $("#openBest").onclick = () => openProduct("best");
 $("#ackNormal").onchange = () => { $("#ackErr").hidden = true };
+$("#totemGrid").onclick = e => { const b = e.target.closest("[data-open]"); if (b) openProduct(b.dataset.open) };
 $("#back").onclick = () => go("catalog");
 document.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", () => go(a.dataset.go)));
 
-$("#plus").onclick = () => { qty = Math.min(20, qty + 1); showQty() };
+$("#plus").onclick = () => { qty = Math.min(Math.min(20, stockOf(pid)), qty + 1); showQty() };
 $("#minus").onclick = () => { qty = Math.max(1, qty - 1); showQty() };
 $("#add").onclick = () => { if (!bestOk()) return; flyCoins(); setTimeout(() => { addLine(curLine()); open($("#drawer")) }, calm ? 0 : 750) };
 $("#buy").onclick = () => { if (!bestOk()) return; addLine(curLine()); checkout() };
 $("#cartBtn").onclick = () => open($("#drawer"));
 $("#cartBody").onclick = e => {
+  $("#stockWarn").hidden = true;
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.rm !== undefined) cart.splice(+b.dataset.rm, 1);
-  else if (b.dataset.c){ const i = +b.dataset.n, l = cart[i]; l.q = Math.max(0, Math.min(20, l.q + +b.dataset.c)); if (!l.q) cart.splice(i, 1) }
+  else if (b.dataset.c){ const i = +b.dataset.n, l = cart[i]; l.q = Math.max(0, Math.min(Math.min(20, stockOf(l.k)), l.q + +b.dataset.c)); if (!l.q) cart.splice(i, 1) }
   else return;
   saveCart();
 };
@@ -665,6 +728,9 @@ function payFill(){
 function checkout(){
   if (!me){ closeAll(); payAfter = true; msgKey = "eLogin"; $("#authMsg").textContent = t("eLogin"); return open($("#authModal")) }
   if (!cart.length) return;
+  let ch = false;
+  cart = cart.filter(l => { const cap = Math.min(20, stockOf(l.k)); if (cap <= 0){ ch = true; return false } if (l.q > cap){ l.q = cap; ch = true } return true });
+  if (ch){ $("#stockWarn").hidden = false; saveCart(); open($("#drawer")); return }
   cur = { items: cart.map(l => ({...l})), total: cartTotal() };
   closeAll(); showStep("qr"); payFill(); go("pay");
 }
@@ -684,7 +750,7 @@ async function tryPost(url, body, label){
 }
 async function postMail(subject, data){
   const lines = Object.entries(data).map(([k,v]) => k + ": " + v).join("\n"), jobs = [];
-  if (CONFIG.discordWebhook) jobs.push(tryPost(CONFIG.discordWebhook, { content: "**" + subject + "**\n" + lines }, "Discord"));
+  if (CONFIG.discordWebhook && !CONFIG.workerUrl) jobs.push(tryPost(CONFIG.discordWebhook, { content: "**" + subject + "**\n" + lines }, "Discord"));
   if (CONFIG.telegramToken && CONFIG.telegramChatId) jobs.push(tryPost("https://api.telegram.org/bot" + CONFIG.telegramToken + "/sendMessage", { chat_id: CONFIG.telegramChatId, text: subject + "\n" + lines }, "Telegram"));
   if (CONFIG.web3formsKey) jobs.push(tryPost("https://api.web3forms.com/submit", { access_key: CONFIG.web3formsKey, subject, from_name: CONFIG.storeName, message: lines }, "E-mail"));
   else if (CONFIG.ownerEmail) jobs.push(tryPost("https://formsubmit.co/ajax/" + CONFIG.ownerEmail, Object.assign({ _subject: subject, _template: "table" }, data), "E-mail"));
@@ -692,8 +758,17 @@ async function postMail(subject, data){
   mailErr = ok ? "" : res.join(" | ");
   return ok;
 }
-const sendMail = o => postMail(`Novo pedido #${o.id} – ${o.nick}`, { pedido:o.id, nick_roblox:o.nick, quantidade:descOrder(o,"pt"), total:brl(o.total), ...(hasBest(o) ? { aviso:"SOMENTE bestiário NORMAL – sem Shiny/Sparkling" } : {}),
-  entrega:new Date(o.deliverAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}) });
+const sendMail = async o => {
+  const worker = CONFIG.workerUrl ? tryPost(CONFIG.workerUrl.replace(/\/$/, "") + "/order", {
+    id: o.id, nick: o.nick, total: brl(o.total),
+    items: o.items.map(l => ({ k: l.k, name: itemName(l.k, "pt"), q: l.q, island: l.island }))
+  }, "Pedido") : Promise.resolve(null);
+  const mail = postMail(`Novo pedido #${o.id} – ${o.nick}`, { pedido:o.id, nick_roblox:o.nick, quantidade:descOrder(o,"pt"), total:brl(o.total), ...(hasBest(o) ? { aviso:"SOMENTE bestiário NORMAL – sem Shiny/Sparkling" } : {}),
+    entrega:new Date(o.deliverAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}) });
+  const [w, m] = await Promise.all([worker, mail]);
+  if (w) mailErr = (mailErr ? mailErr + " | " : "") + w;
+  return m || w === "";
+};
 function burst(){
   if (calm) return;
   const cols = ["#ffd36b","#0e9bb3","#ff6b5b","#e9fbff","#7dffb0"];
@@ -721,7 +796,7 @@ $("#infoOk").onclick = $("#moreOk").onclick = () => { cur = null; go("catalog");
 
 let dismissed = "";
 function tick(){
-  const b = $("#banner"), o = me && users[me] && [...users[me].orders].reverse().find(x => x.status === "pending" && x.deliverAt);
+  const b = $("#banner"), o = me && users[me] && [...users[me].orders].reverse().find(x => x.deliverAt);
   if (!o || dismissed === o.id){ b.hidden = true; return }
   const left = o.deliverAt - Date.now();
   if (left > 600000 || left < -10800000){ b.hidden = true; return }
@@ -791,6 +866,7 @@ if (me && !users[me]){ me = null; save("fisch_session", null) }
 $("#island").innerHTML = CONFIG.islands.map(i => `<option>${esc(i)}</option>`).join("");
 syncApproved();
 applyLang();
+syncRemote(); setInterval(syncRemote, 10000);
 </script>
 </body>
 </html>
