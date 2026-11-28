@@ -536,6 +536,11 @@ Object.assign(T.es,{
  rbxWarn:"⏳ Los ROBUX llegan en hasta 14 días: 7 de entrega + 7 de llegada.",infoR:"Tu pedido de ROBUX fue registrado. Llega en hasta 14 días (7 de entrega + 7 de llegada).",infoA:"Tu pedido está en cola. Nuestro soporte te contactará para entregar la cuenta."});
 
 const SH = CONFIG.supportHours;
+function waLink(o){
+  const u = CONFIG.contactUrl; if (!/wa\.me|whatsapp/i.test(u)) return u;
+  const m = `Olá! Minha compra foi aprovada e quero resgatar. ✅\n\n🧾 Pedido: #${o.id}\n👤 Nick do Roblox: ${o.nick}\n🛒 Itens: ${descOrder(o, "pt")}\n💰 Valor: ${Number(o.total).toLocaleString("pt-BR", {style:"currency", currency:"BRL"})}\n🙋 Conta no site: ${users[me] ? users[me].name : ""}`;
+  return u + (u.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(m);
+}
 Object.assign(T.pt,{apMsg:"✅ Compra aprovada! Converse com o suporte para resgatar a sua compra.",apHours:`Horário de Atendimento: ${SH[0]} às ${SH[1]}`,apBtn:"Falar com o suporte"});
 Object.assign(T.en,{apMsg:"✅ Purchase approved! Talk to support to claim your purchase.",apHours:`Support hours: ${SH[0]} to ${SH[1]} (Brasília time)`,apBtn:"Talk to support"});
 Object.assign(T.es,{apMsg:"✅ ¡Compra aprobada! Habla con el soporte para canjear tu compra.",apHours:`Horario de atención: ${SH[0]} a ${SH[1]} (hora de Brasilia)`,apBtn:"Hablar con el soporte"});
@@ -855,8 +860,8 @@ function renderProfile(tab){
   document.querySelectorAll("[data-pt]").forEach(b => b.classList.toggle("on", b.dataset.pt === ptabCur));
   const when = o => o.deliverAt ? new Date(o.deliverAt).toLocaleString(lang,{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
   const revOf = k => (u.reviews || []).some(r => (r.item || "coin") === k); const pendRev = o => itemsOf(o).find(k => !revOf(k));
-  const apBox = `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(45,212,160,.12);border:1px solid rgba(45,212,160,.45)"><b>${t("apMsg")}</b><br><small>🕒 ${t("apHours")}</small><br><a class="btn alt" href="${esc(CONFIG.contactUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:6px 12px">${t("apBtn")}</a></div>`;
-  const row = (o, ok) => `<div class="row"><div><b>#${o.id}</b> · ${esc(descOrder(o, lang))}<br><small>${ok || !o.deliverAt ? "" : t("deliverOn") + ": " + when(o) + " · "}${brl(o.total)}</small>${ok ? apBox : ""}</div>
+  const apBox = o => `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(45,212,160,.12);border:1px solid rgba(45,212,160,.45)"><b>${t("apMsg")}</b><br><small>🕒 ${t("apHours")}</small><br><a class="btn alt" href="${esc(waLink(o))}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:6px 12px">${t("apBtn")}</a></div>`;
+  const row = (o, ok) => `<div class="row"><div><b>#${o.id}</b> · ${esc(descOrder(o, lang))}<br><small>${ok || !o.deliverAt ? "" : t("deliverOn") + ": " + when(o) + " · "}${brl(o.total)}</small>${ok ? apBox(o) : ""}</div>
     <div style="display:flex;gap:8px;align-items:center"><span class="chip${ok ? " ok" : ""}">${t(ok ? "stOk" : "stWait")}</span>${ok && pendRev(o) ? `<button class="btn alt" data-eval="${pendRev(o)}" style="padding:6px 12px">${t("evalBtn")}</button>` : ""}</div></div>`;
   const list = fn => { const l = u.orders.filter(fn).reverse(); return l };
   let h;
