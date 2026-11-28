@@ -399,6 +399,7 @@ const CONFIG = {
   robuxStock: 1300,                             // estoque de ROBUX
   coupons: {},                                  // cupons, ex.: {"PROMO10": 0.10} = 10% de desconto (vazio = sem cupons)
   robuxLive: true,                              // false = ROBUX aparece como "Em breve"; mude para true quando quiser abrir a venda
+  supportHours: ["09:50", "22:30"],             // horário de atendimento mostrado ao cliente quando a compra é aprovada
   workerUrl: "https://loja-fisch.adryelteste.workers.dev",                               // URL do Cloudflare Worker (https://nome.seuusuario.workers.dev): aprovação pelo Discord + estoque
   islands: ["Moosewood","Roslit Bay","Forsaken Shores","Snowcap Island","Terrapin Island","Mushgrove Swamp","Sunstone Island","Ancient Isle","Statue of Sovereignty","Keepers Altar","Vertigo","The Depths","Desolate Deep","Brine Pool","Grand Reef","Lushgrove","Azure Lagoon","Atlantis"], // ilhas disponíveis p/ bestiário
   contactUrl: "https://wa.me/5581982257047", // Discord ou WhatsApp (https://wa.me/55DDDNUMERO), usado se o aviso por e-mail falhar
@@ -534,6 +535,10 @@ Object.assign(T.es,{
  xMin:n=>`La cantidad mínima es ${n} ROBUX.`,xMax:n=>`Solo tenemos ${n} ROBUX en stock.`,
  rbxWarn:"⏳ Los ROBUX llegan en hasta 14 días: 7 de entrega + 7 de llegada.",infoR:"Tu pedido de ROBUX fue registrado. Llega en hasta 14 días (7 de entrega + 7 de llegada).",infoA:"Tu pedido está en cola. Nuestro soporte te contactará para entregar la cuenta."});
 
+const SH = CONFIG.supportHours;
+Object.assign(T.pt,{apMsg:"✅ Compra aprovada! Converse com o suporte para resgatar a sua compra.",apHours:`Horário de Atendimento: ${SH[0]} às ${SH[1]}`,apBtn:"Falar com o suporte"});
+Object.assign(T.en,{apMsg:"✅ Purchase approved! Talk to support to claim your purchase.",apHours:`Support hours: ${SH[0]} to ${SH[1]} (Brasília time)`,apBtn:"Talk to support"});
+Object.assign(T.es,{apMsg:"✅ ¡Compra aprobada! Habla con el soporte para canjear tu compra.",apHours:`Horario de atención: ${SH[0]} a ${SH[1]} (hora de Brasilia)`,apBtn:"Hablar con el soporte"});
 const $ = s => document.querySelector(s);
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
@@ -850,7 +855,8 @@ function renderProfile(tab){
   document.querySelectorAll("[data-pt]").forEach(b => b.classList.toggle("on", b.dataset.pt === ptabCur));
   const when = o => o.deliverAt ? new Date(o.deliverAt).toLocaleString(lang,{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
   const revOf = k => (u.reviews || []).some(r => (r.item || "coin") === k); const pendRev = o => itemsOf(o).find(k => !revOf(k));
-  const row = (o, ok) => `<div class="row"><div><b>#${o.id}</b> · ${esc(descOrder(o, lang))}<br><small>${ok || !o.deliverAt ? "" : t("deliverOn") + ": " + when(o) + " · "}${brl(o.total)}</small></div>
+  const apBox = `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(45,212,160,.12);border:1px solid rgba(45,212,160,.45)"><b>${t("apMsg")}</b><br><small>🕒 ${t("apHours")}</small><br><a class="btn alt" href="${esc(CONFIG.contactUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:6px 12px">${t("apBtn")}</a></div>`;
+  const row = (o, ok) => `<div class="row"><div><b>#${o.id}</b> · ${esc(descOrder(o, lang))}<br><small>${ok || !o.deliverAt ? "" : t("deliverOn") + ": " + when(o) + " · "}${brl(o.total)}</small>${ok ? apBox : ""}</div>
     <div style="display:flex;gap:8px;align-items:center"><span class="chip${ok ? " ok" : ""}">${t(ok ? "stOk" : "stWait")}</span>${ok && pendRev(o) ? `<button class="btn alt" data-eval="${pendRev(o)}" style="padding:6px 12px">${t("evalBtn")}</button>` : ""}</div></div>`;
   const list = fn => { const l = u.orders.filter(fn).reverse(); return l };
   let h;
